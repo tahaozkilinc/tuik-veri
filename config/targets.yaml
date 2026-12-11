@@ -26,5 +26,14 @@ gtip_codes:
     name: "Soya Rafine"
   - code: "1515.21.90.00.00"
     name: "Mısır Ham"
+    # TÜİK 2018'de bu kodu ikiye böldü (eski kodda veri 2017 sonunda biter):
+    #   1515.21.90.00.11 — degum (sakızı giderilmiş) ham mısır yağı
+    #   1515.21.90.00.19 — degum hariç ham mısır yağı
+    # İkisinin toplamı eski kodun kapsamına eşit; scraper bu kodları da çekip
+    # aynı ay/ülke/yön satırlarını toplayarak ana kod altında yazar —
+    # "Mısır Ham" serisi 1996'dan bugüne kesintisiz devam eder.
+    aliases:
+      - "1515.21.90.00.11"
+      - "1515.21.90.00.19"
   - code: "1515.29.90.00.00"
     name: "Mısır Rafine"

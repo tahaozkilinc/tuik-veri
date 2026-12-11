@@ -33,7 +33,7 @@ from playwright.sync_api import Page, sync_playwright
 
 MASHUP_URL = "https://bi.tuik.gov.tr/extensions/tuik-mashup/index.html?report_type=2"
 APP_ID = "8db826a9-59f2-4a33-a91e-88ca417dddf9"  # DT_OZEL_TR
-NAV_TIMEOUT_MS = 20_000
+NAV_TIMEOUT_MS = 60_000  # TÜİK sayfası yavaş açılabiliyor (28 Kasım'da 20 sn'de zaman aşımı oldu)
 CALL_TIMEOUT_MS = 30_000
 
 _INIT_SCRIPT = """
@@ -223,8 +223,11 @@ def fetch_trade_stats(gtip_codes: list[str]) -> list[dict]:
                 rows.extend(matrix)
                 top += len(matrix)
 
+            # Eksik çekilen veri YAZILMAZ: yazma adımı bu kodların tüm eski
+            # satırlarını silip yenisini eklediği için kısmi bir çekim,
+            # veritabanındaki tam veriyi eksik veriyle ezerdi.
             if len(rows) < total:
-                print(f"[uyarı] {total} satırın {len(rows)} tanesi çekilebildi.", file=sys.stderr)
+                raise QlikClientError(f"Kaynak {total} satır bildirdi ama {len(rows)} satır çekilebildi — kısmi veri yazılmadı.")
         finally:
             browser.close()
 
