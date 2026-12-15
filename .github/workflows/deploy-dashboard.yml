@@ -29,6 +29,17 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
+      # Tarayıcı önbelleği (GitHub Pages ~10 dk) yeni index.html'i eski
+      # app.js ile eşleştirip sayfayı bozabiliyordu (gerçekten oldu: yeni
+      # 'Ürün Grubu' satırı). Her yayında css/js adresine commit sürümü
+      # eklenir — sayfa hep kendi sürümünün dosyalarını yükler.
+      - name: Dosya adlarına sürüm ekle (önbellek uyumsuzluğunu önle)
+        run: |
+          V="${GITHUB_SHA::7}"
+          sed -i -E "s#(href=\"style\.css)\"#\1?v=$V\"#; s#(src=\"config\.js)\"#\1?v=$V\"#; s#(src=\"app\.js)\"#\1?v=$V\"#" dashboard/index.html
+          grep -nE 'style\.css|config\.js|app\.js' dashboard/index.html
+          grep -q "app.js?v=$V" dashboard/index.html
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dashboard

@@ -625,7 +625,9 @@ function updatePagerUI(prefix, info) {
 
   async function fetchAllRows() {
     const cached = window.__supaCache.get("trade", CACHE_TTL_MS);
-    if (cached) return cached;
+    // Takip listesine yeni ürün eklenince (örn. Ayçiçek Küspesi) tarayıcıda
+    // kalan eski veri o ürünü içermez — 30 dk beklemeden yeniden çekilir.
+    if (cached && Object.keys(GTIP_NAMES).every(code => cached.rows.some(r => r[2] === code))) return cached;
 
     const headers = { apikey: cfg.SUPABASE_ANON_KEY, Authorization: `Bearer ${cfg.SUPABASE_ANON_KEY}` };
     // Sayfalar PARALEL çekiliyor (fetchAllPagesParallel) — önceden 1000'erlik
@@ -863,8 +865,12 @@ function updatePagerUI(prefix, info) {
 
     function buildProductChips() {
       const groupWrap = document.getElementById("product-group-chips");
-      groupWrap.textContent = "";
-      PRODUCT_GROUPS.forEach(g => {
+      // Eski (önbellekte kalmış) sayfada grup satırı yoksa çökme: tüm ürünleri listele.
+      const groupCodes = groupWrap
+        ? (PRODUCT_GROUPS.find(g => g.key === state.productGroup) || PRODUCT_GROUPS[0]).codes
+        : allProducts;
+      if (groupWrap) groupWrap.textContent = "";
+      if (groupWrap) PRODUCT_GROUPS.forEach(g => {
         const chip = document.createElement("button");
         chip.className = "chip" + (g.key === state.productGroup ? " active" : "");
         chip.type = "button";
@@ -881,7 +887,6 @@ function updatePagerUI(prefix, info) {
       });
       const wrap = document.getElementById("product-chips");
       wrap.textContent = "";
-      const groupCodes = (PRODUCT_GROUPS.find(g => g.key === state.productGroup) || PRODUCT_GROUPS[0]).codes;
       allProducts.forEach((code, i) => {
         if (!groupCodes.includes(code)) return;
         const chip = document.createElement("button");
@@ -1512,7 +1517,8 @@ function updatePagerUI(prefix, info) {
       document.getElementById("tuik-label-flow").textContent = tt("filterFlowLabel");
       document.getElementById("tuik-label-period").textContent = tt("filterPeriodLabel");
       document.getElementById("tuik-label-quickselect").textContent = tt("filterQuickSelectLabel");
-      document.getElementById("tuik-label-product-group").textContent = tt("filterProductGroupLabel");
+      const groupLabel = document.getElementById("tuik-label-product-group");
+      if (groupLabel) groupLabel.textContent = tt("filterProductGroupLabel");
       document.getElementById("tuik-label-product").textContent = tt("filterProductLabel");
       document.getElementById("tuik-label-country").textContent = tt("filterCountryLabel");
       document.querySelector('#flow-filter .seg[data-value="all"]').textContent = tt("flowAll");
