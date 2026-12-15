@@ -430,6 +430,7 @@ function updatePagerUI(prefix, info) {
     "120600990019": "1206.00.99.00.19 ÇEKİRDEK",
     "151211910000": "1512.11.91.00.00 AYÇİÇEK HAM",
     "151219900011": "1512.19.90.00.11 AYÇİÇEK RAFİNE",
+    "230630000000": "2306.30.00.00.00 AYÇİÇEK KÜSPESİ",
   };
   // sade ürün adı — grafik, tablo ve rapordaki her yerde bu kullanılır.
   // Sıra bilinçli: aynı ana ürün (mısır/soya/ayçiçek) grubu kendi içinde
@@ -446,11 +447,13 @@ function updatePagerUI(prefix, info) {
     "120600990019": "ÇEKİRDEK",
     "151211910000": "AYÇİÇEK HAM",
     "151219900011": "AYÇİÇEK RAFİNE",
+    "230630000000": "AYÇİÇEK KÜSPESİ",
   };
   const FLOW_COLOR = ["var(--series-export)", "var(--series-import)"];
   const CAT_COLORS = [
     "var(--series-export)", "var(--series-import)", "var(--cat-3)", "var(--cat-4)", "var(--cat-5)",
     "var(--cat-6)", "var(--cat-7)", "var(--cat-8)", "var(--cat-9)", "var(--cat-10)", "var(--cat-11)",
+    "var(--cat-12)",
   ];
 
   // ---------- i18n (TR/EN/RU) — site geneli window.__registerI18nPanel'e
@@ -473,6 +476,21 @@ function updatePagerUI(prefix, info) {
     en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
     ru: ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"],
   };
+  // Ürün grupları: önce grup (MISIR/SOYA/AYÇİÇEK) seçilir, altında o grubun
+  // ürünleri açılır — 12 ürünün hepsi aynı anda listelenince ekran
+  // karışıyordu (kullanıcı talebi). Bir grubun ürünleri birlikte (çoklu)
+  // seçilebilir; grup değişince seçim o grubun ilk ürününe döner.
+  const PRODUCT_GROUPS = [
+    { key: "misir", label: { tr: "MISIR", en: "CORN", ru: "КУКУРУЗА" },
+      codes: ["100590000019", "110430900011", "151521900000", "151529900000"] },
+    { key: "soya", label: { tr: "SOYA", en: "SOY", ru: "СОЯ" },
+      codes: ["120190000000", "230400000000", "150710900000", "150790900000"] },
+    { key: "aycicek", label: { tr: "AYÇİÇEK", en: "SUNFLOWER", ru: "ПОДСОЛНЕЧНИК" },
+      codes: ["120600990019", "151211910000", "151219900011", "230630000000"] },
+  ];
+  function groupOfProduct(code) {
+    return (PRODUCT_GROUPS.find(g => g.codes.includes(code)) || PRODUCT_GROUPS[0]).key;
+  }
   const GTIP_SHORT_NAMES_I18N = {
     "100590000019": { en: "Corn", ru: "Кукуруза" },
     "110430900011": { en: "Corn Germ", ru: "Кукурузный зародыш" },
@@ -485,12 +503,13 @@ function updatePagerUI(prefix, info) {
     "120600990019": { en: "Sunflower Seed", ru: "Семена подсолнечника" },
     "151211910000": { en: "Crude Sunflower Oil", ru: "Сырое подсолнечное масло" },
     "151219900011": { en: "Refined Sunflower Oil", ru: "Рафинированное подсолнечное масло" },
+    "230630000000": { en: "Sunflower Meal", ru: "Подсолнечный шрот" },
   };
   const TUIK_STRINGS = {
     tr: {
       filterFlowLabel: "Yön", filterPeriodLabel: "Dönem", filterQuickSelectLabel: "Hızlı seçim",
       presetYtd: "Bu yıl", preset12m: "Son 12 ay", presetAll: "Tüm zamanlar",
-      filterProductLabel: "Ürün", filterCountryLabel: "Ülke", countrySearchPlaceholder: "Ülke ara ve ekle…",
+      filterProductGroupLabel: "Ürün Grubu", filterProductLabel: "Ürün", filterCountryLabel: "Ülke", countrySearchPlaceholder: "Ülke ara ve ekle…",
       resetFiltersBtn: "Filtreleri temizle",
       breakdownTitle: "Kırılım — istediğiniz kombinasyonu seçin",
       top10Prefix: "İlk 10",
@@ -519,7 +538,7 @@ function updatePagerUI(prefix, info) {
     en: {
       filterFlowLabel: "Direction", filterPeriodLabel: "Period", filterQuickSelectLabel: "Quick select",
       presetYtd: "This year", preset12m: "Last 12 months", presetAll: "All time",
-      filterProductLabel: "Product", filterCountryLabel: "Country", countrySearchPlaceholder: "Search and add a country…",
+      filterProductGroupLabel: "Product Group", filterProductLabel: "Product", filterCountryLabel: "Country", countrySearchPlaceholder: "Search and add a country…",
       resetFiltersBtn: "Clear filters",
       breakdownTitle: "Breakdown — choose your combination",
       top10Prefix: "Top 10",
@@ -548,7 +567,7 @@ function updatePagerUI(prefix, info) {
     ru: {
       filterFlowLabel: "Направление", filterPeriodLabel: "Период", filterQuickSelectLabel: "Быстрый выбор",
       presetYtd: "С начала года", preset12m: "Последние 12 месяцев", presetAll: "Всё время",
-      filterProductLabel: "Продукт", filterCountryLabel: "Страна", countrySearchPlaceholder: "Поиск и добавление страны…",
+      filterProductGroupLabel: "Группа продуктов", filterProductLabel: "Продукт", filterCountryLabel: "Страна", countrySearchPlaceholder: "Поиск и добавление страны…",
       resetFiltersBtn: "Сбросить фильтры",
       breakdownTitle: "Разбивка — выберите комбинацию",
       top10Prefix: "Топ 10",
@@ -660,6 +679,7 @@ function updatePagerUI(prefix, info) {
       periodStart: ytdStartKey,
       periodEnd: maxPeriodKey,
       products: new Set([DEFAULT_PRODUCT_CODE]),
+      productGroup: groupOfProduct(DEFAULT_PRODUCT_CODE),
       countries: new Set(),
       groupDims: new Set(["product", "country"]),
       tableSort: { key: "kg", dir: "desc" },
@@ -842,9 +862,28 @@ function updatePagerUI(prefix, info) {
     }
 
     function buildProductChips() {
+      const groupWrap = document.getElementById("product-group-chips");
+      groupWrap.textContent = "";
+      PRODUCT_GROUPS.forEach(g => {
+        const chip = document.createElement("button");
+        chip.className = "chip" + (g.key === state.productGroup ? " active" : "");
+        chip.type = "button";
+        chip.setAttribute("aria-pressed", String(g.key === state.productGroup));
+        chip.textContent = g.label[lang] || g.label.tr;
+        chip.addEventListener("click", () => {
+          if (g.key === state.productGroup) return;
+          state.productGroup = g.key;
+          state.products = new Set([g.codes[0]]);
+          buildProductChips();
+          renderAll();
+        });
+        groupWrap.appendChild(chip);
+      });
       const wrap = document.getElementById("product-chips");
       wrap.textContent = "";
+      const groupCodes = (PRODUCT_GROUPS.find(g => g.key === state.productGroup) || PRODUCT_GROUPS[0]).codes;
       allProducts.forEach((code, i) => {
+        if (!groupCodes.includes(code)) return;
         const chip = document.createElement("button");
         chip.className = "chip" + (state.products.has(code) ? " active" : "");
         chip.type = "button";
@@ -968,6 +1007,7 @@ function updatePagerUI(prefix, info) {
     document.getElementById("reset-filters").addEventListener("click", () => {
       state.flow = "1";
       state.products = new Set([DEFAULT_PRODUCT_CODE]); state.countries.clear();
+      state.productGroup = groupOfProduct(DEFAULT_PRODUCT_CODE);
       document.querySelectorAll("#flow-filter .seg").forEach(b => b.classList.toggle("active", b.dataset.value === "1"));
       buildProductChips();
       document.getElementById("country-search").value = "";
@@ -1472,6 +1512,7 @@ function updatePagerUI(prefix, info) {
       document.getElementById("tuik-label-flow").textContent = tt("filterFlowLabel");
       document.getElementById("tuik-label-period").textContent = tt("filterPeriodLabel");
       document.getElementById("tuik-label-quickselect").textContent = tt("filterQuickSelectLabel");
+      document.getElementById("tuik-label-product-group").textContent = tt("filterProductGroupLabel");
       document.getElementById("tuik-label-product").textContent = tt("filterProductLabel");
       document.getElementById("tuik-label-country").textContent = tt("filterCountryLabel");
       document.querySelector('#flow-filter .seg[data-value="all"]').textContent = tt("flowAll");

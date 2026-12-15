@@ -24,6 +24,7 @@
     --cat-9: #6b6f76;
     --cat-10: #8a9a2b;
     --cat-11: #9c4f96;
+    --cat-12: #1f2a44; /* 12. ürün (Ayçiçek Küspesi) — diğer 11 renkten ayrışması renk körlüğü simülasyonlarıyla da ölçüldü */
     --good:           #006300;
     --bad:            #d03b3b;
     --focus:          #2a78d6;
@@ -55,6 +56,7 @@
       --cat-9: #8a8e96;
       --cat-10: #a3b53d;
       --cat-11: #b566ae;
+      --cat-12: #dfe6f5;
       --good:           #0ca30c;
       --bad:             #e66767;
       --focus:          #3987e5;
@@ -86,6 +88,7 @@
     --cat-9: #8a8e96;
     --cat-10: #a3b53d;
     --cat-11: #b566ae;
+    --cat-12: #dfe6f5;
     --good:           #0ca30c;
     --bad:             #e66767;
     --focus:          #3987e5;
