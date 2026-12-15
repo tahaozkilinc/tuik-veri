@@ -609,21 +609,13 @@ function updatePagerUI(prefix, info) {
     if (cached) return cached;
 
     const headers = { apikey: cfg.SUPABASE_ANON_KEY, Authorization: `Bearer ${cfg.SUPABASE_ANON_KEY}` };
-    const pageSize = 1000;
-    let rows = [];
-    let from = 0;
-    // eslint-disable-next-line no-constant-condition
-    while (true) {
-      const res = await fetch(
-        `${cfg.SUPABASE_URL}/rest/v1/trade_stats?select=period_year,period_month,flow,gtip_code,country_code,country_name,value_usd,weight_kg&order=id.asc`,
-        { headers: Object.assign({}, headers, { Range: `${from}-${from + pageSize - 1}` }) }
-      );
-      if (!res.ok) throw new Error(`Supabase istek hatası: ${res.status}`);
-      const page = await res.json();
-      rows = rows.concat(page);
-      if (page.length < pageSize) break;
-      from += pageSize;
-    }
+    // Sayfalar PARALEL çekiliyor (fetchAllPagesParallel) — önceden 1000'erlik
+    // sayfalar art arda bekleniyordu; TÜİK'in ~35 bin satırı bu yüzden
+    // 10-25 sn sürüyordu (canlıda ölçüldü).
+    const rows = await fetchAllPagesParallel(
+      `${cfg.SUPABASE_URL}/rest/v1/trade_stats?select=period_year,period_month,flow,gtip_code,country_code,country_name,value_usd,weight_kg&order=id.asc`,
+      headers
+    );
     const result = {
       rows: rows.map(r => [
         r.period_year,
@@ -1714,21 +1706,13 @@ window.__tabManager = (function () {
     if (cached) return cached;
 
     const headers = { apikey: cfg.SUPABASE_ANON_KEY, Authorization: `Bearer ${cfg.SUPABASE_ANON_KEY}` };
-    const pageSize = 1000;
-    let rows = [];
-    let from = 0;
-    // eslint-disable-next-line no-constant-condition
-    while (true) {
-      const res = await fetch(
-        `${cfg.SUPABASE_URL}/rest/v1/wasde_stats?select=report_date,release_number,commodity,scope,region,period_label,marketing_year,measure,measure_label_tr,value,unit,unit_label_tr&order=id.asc`,
-        { headers: Object.assign({}, headers, { Range: `${from}-${from + pageSize - 1}` }) }
-      );
-      if (!res.ok) throw new Error(`Supabase istek hatası: ${res.status}`);
-      const page = await res.json();
-      rows = rows.concat(page);
-      if (page.length < pageSize) break;
-      from += pageSize;
-    }
+    // Sayfalar PARALEL çekiliyor (fetchAllPagesParallel) — önceden 1000'erlik
+    // sayfalar art arda bekleniyordu; TÜİK'in ~35 bin satırı bu yüzden
+    // 10-25 sn sürüyordu (canlıda ölçüldü).
+    const rows = await fetchAllPagesParallel(
+      `${cfg.SUPABASE_URL}/rest/v1/wasde_stats?select=report_date,release_number,commodity,scope,region,period_label,marketing_year,measure,measure_label_tr,value,unit,unit_label_tr&order=id.asc`,
+      headers
+    );
     window.__supaCache.set("wasde", rows);
     return rows;
   }
@@ -6195,21 +6179,13 @@ initDailySummaryBorsaPanel({
     if (cached) return cached;
 
     const headers = { apikey: cfg.SUPABASE_ANON_KEY, Authorization: `Bearer ${cfg.SUPABASE_ANON_KEY}` };
-    const pageSize = 1000;
-    let rows = [];
-    let from = 0;
-    // eslint-disable-next-line no-constant-condition
-    while (true) {
-      const res = await fetch(
-        `${cfg.SUPABASE_URL}/rest/v1/export_sales_stats?select=week_ending,commodity_code,commodity_name_tr,marketing_year,country_code,country_name,weekly_exports_ton,accumulated_exports_ton,outstanding_sales_ton,gross_new_sales_ton,current_my_net_sales_ton,current_my_total_commitment_ton,next_my_outstanding_sales_ton,next_my_net_sales_ton&order=week_ending.asc`,
-        { headers: Object.assign({}, headers, { Range: `${from}-${from + pageSize - 1}` }) }
-      );
-      if (!res.ok) throw new Error(`Supabase istek hatası: ${res.status}`);
-      const page = await res.json();
-      rows = rows.concat(page);
-      if (page.length < pageSize) break;
-      from += pageSize;
-    }
+    // Sayfalar PARALEL çekiliyor (fetchAllPagesParallel) — önceden 1000'erlik
+    // sayfalar art arda bekleniyordu; TÜİK'in ~35 bin satırı bu yüzden
+    // 10-25 sn sürüyordu (canlıda ölçüldü).
+    const rows = await fetchAllPagesParallel(
+      `${cfg.SUPABASE_URL}/rest/v1/export_sales_stats?select=week_ending,commodity_code,commodity_name_tr,marketing_year,country_code,country_name,weekly_exports_ton,accumulated_exports_ton,outstanding_sales_ton,gross_new_sales_ton,current_my_net_sales_ton,current_my_total_commitment_ton,next_my_outstanding_sales_ton,next_my_net_sales_ton&order=week_ending.asc,id.asc`,
+      headers
+    );
     window.__supaCache.set("esr", rows);
     return rows;
   }
