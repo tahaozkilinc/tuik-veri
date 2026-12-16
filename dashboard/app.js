@@ -149,7 +149,8 @@ const SHARED_STRINGS = {
 };
 function applySharedChrome(lang) {
   const s = SHARED_STRINGS[lang];
-  document.getElementById("app-eyebrow").textContent = s.eyebrow;
+  const eyebrow = document.getElementById("app-eyebrow"); // başlık yazısı kaldırıldı (kullanıcı talebi)
+  if (eyebrow) eyebrow.textContent = s.eyebrow;
   document.getElementById("tab-tuik").textContent = s.tabTuik;
   document.getElementById("tab-wasde").textContent = s.tabWasde;
   document.getElementById("tab-exchange").textContent = s.tabExchange;
@@ -421,16 +422,16 @@ function updatePagerUI(prefix, info) {
   const GTIP_NAMES = {
     "100590000019": "1005.90.00.00.19 MISIR",
     "110430900011": "1104.30.90.00.11 MISIR ÖZÜ",
-    "151521900000": "1515.21.90.00.00 MISIR HAM",
-    "151529900000": "1515.29.90.00.00 MISIR RAFİNE",
+    "151521900000": "1515.21.90.00.00 MISIR HAM YAĞ",
+    "151529900000": "1515.29.90.00.00 MISIR RAFİNE YAĞ",
     "120190000000": "1201.90.00.00.00 SOYA FASULYESİ",
     "230400000000": "2304.00.00.00.00 SOYA KÜSPESİ",
-    "150710900000": "1507.10.90.00.00 SOYA HAM",
-    "150790900000": "1507.90.90.00.00 SOYA RAFİNE",
-    "120600990019": "1206.00.99.00.19 ÇEKİRDEK",
-    "151211910000": "1512.11.91.00.00 AYÇİÇEK HAM",
-    "151219900011": "1512.19.90.00.11 AYÇİÇEK RAFİNE",
-    "230630000000": "2306.30.00.00.00 AYÇİÇEK KÜSPESİ",
+    "150710900000": "1507.10.90.00.00 SOYA HAM YAĞ",
+    "150790900000": "1507.90.90.00.00 SOYA RAFİNE YAĞ",
+    "120600990019": "1206.00.99.00.19 AYÇEKİRDEĞİ",
+    "151211910000": "1512.11.91.00.00 AYÇEKİRDEĞİ HAM YAĞ",
+    "151219900011": "1512.19.90.00.11 AYÇEKİRDEĞİ RAFİNE YAĞ",
+    "230630000000": "2306.30.00.00.00 AYÇEKİRDEĞİ KÜSPESİ",
   };
   // sade ürün adı — grafik, tablo ve rapordaki her yerde bu kullanılır.
   // Sıra bilinçli: aynı ana ürün (mısır/soya/ayçiçek) grubu kendi içinde
@@ -438,16 +439,16 @@ function updatePagerUI(prefix, info) {
   const GTIP_SHORT_NAMES = {
     "100590000019": "MISIR",
     "110430900011": "MISIR ÖZÜ",
-    "151521900000": "MISIR HAM",
-    "151529900000": "MISIR RAFİNE",
+    "151521900000": "MISIR HAM YAĞ",
+    "151529900000": "MISIR RAFİNE YAĞ",
     "120190000000": "SOYA FASULYESİ",
     "230400000000": "SOYA KÜSPESİ",
-    "150710900000": "SOYA HAM",
-    "150790900000": "SOYA RAFİNE",
-    "120600990019": "ÇEKİRDEK",
-    "151211910000": "AYÇİÇEK HAM",
-    "151219900011": "AYÇİÇEK RAFİNE",
-    "230630000000": "AYÇİÇEK KÜSPESİ",
+    "150710900000": "SOYA HAM YAĞ",
+    "150790900000": "SOYA RAFİNE YAĞ",
+    "120600990019": "AYÇEKİRDEĞİ",
+    "151211910000": "AYÇEKİRDEĞİ HAM YAĞ",
+    "151219900011": "AYÇEKİRDEĞİ RAFİNE YAĞ",
+    "230630000000": "AYÇEKİRDEĞİ KÜSPESİ",
   };
   const FLOW_COLOR = ["var(--series-export)", "var(--series-import)"];
   const CAT_COLORS = [
@@ -476,7 +477,7 @@ function updatePagerUI(prefix, info) {
     en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
     ru: ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"],
   };
-  // Ürün grupları: önce grup (MISIR/SOYA/AYÇİÇEK) seçilir, altında o grubun
+  // Ürün grupları: önce grup (MISIR/SOYA/AYÇEKİRDEĞİ) seçilir, altında o grubun
   // ürünleri açılır — 12 ürünün hepsi aynı anda listelenince ekran
   // karışıyordu (kullanıcı talebi). Bir grubun ürünleri birlikte (çoklu)
   // seçilebilir; grup değişince seçim o grubun ilk ürününe döner.
@@ -485,7 +486,7 @@ function updatePagerUI(prefix, info) {
       codes: ["100590000019", "110430900011", "151521900000", "151529900000"] },
     { key: "soya", label: { tr: "SOYA", en: "SOY", ru: "СОЯ" },
       codes: ["120190000000", "230400000000", "150710900000", "150790900000"] },
-    { key: "aycicek", label: { tr: "AYÇİÇEK", en: "SUNFLOWER", ru: "ПОДСОЛНЕЧНИК" },
+    { key: "aycicek", label: { tr: "AYÇEKİRDEĞİ", en: "SUNFLOWER", ru: "ПОДСОЛНЕЧНИК" },
       codes: ["120600990019", "151211910000", "151219900011", "230630000000"] },
   ];
   function groupOfProduct(code) {
