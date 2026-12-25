@@ -18,7 +18,11 @@ window.__supaCache = (function () {
       return null;
     }
   }
+  // localStorage'a sığmayan (kota dolu) büyük veri setlerinde de üstteki
+  // "Canlı — …" rozeti doğru zamanı göstersin diye çekilme anı bellekte de tutulur.
+  const memTimes = {};
   function set(key, value) {
+    memTimes[key] = Date.now();
     try {
       localStorage.setItem(PREFIX + key, JSON.stringify({ t: Date.now(), v: value }));
     } catch (e) {
@@ -40,12 +44,14 @@ window.__supaCache = (function () {
   function getTime(key) {
     try {
       const raw = localStorage.getItem(PREFIX + key);
-      if (!raw) return null;
-      const entry = JSON.parse(raw);
-      return (entry && typeof entry.t === "number") ? entry.t : null;
+      if (raw) {
+        const entry = JSON.parse(raw);
+        if (entry && typeof entry.t === "number") return entry.t;
+      }
     } catch (e) {
-      return null;
+      // yoksay — bellekteki zamana düş
     }
+    return memTimes[key] || null;
   }
   return { get, set, clearAll, getTime };
 })();
@@ -62,29 +68,66 @@ document.getElementById("refresh-data").addEventListener("click", () => {
 // yükleniyor göstergesi olmadığı için "veri yok / bozuk" gibi görünüyordu.
 // İlk sayfayı Prefer: count=exact ile isteyip toplam satır sayısını
 // content-range'den öğrenip kalan sayfaları PARALEL çekiyoruz.
+// İLK ZİYARET HATASININ KÖK NEDENİ: önbelleği boş bir tarayıcıda bir sekme
+// 40-60 sayfayı AYNI ANDA istiyordu ve bunlardan TEK BİRİ ağda koparsa /
+// zaman aşımına uğrarsa / sunucu anlık 5xx dönerse Promise.all tüm sekmeyi
+// "Veri çekilemedi"ye düşürüyordu; tekrar deneme yoktu. Siteyi daha önce
+// açmış bilgisayarlar veriyi localStorage'dan okuyup hiç ağa çıkmadığı için
+// hata yalnızca ilk açılışlarda (ve yavaş/kararsız ağlarda) görülüyordu.
+// Artık her sayfa isteği: 30 sn zaman aşımı, ağ/5xx/429 hatasında artan
+// beklemeyle 4 deneme; site genelinde aynı anda en fazla 8 istek.
+const FETCH_TIMEOUT_MS = 30000;
+const FETCH_RETRY_WAITS_MS = [0, 800, 2500, 6000];
+const FETCH_MAX_CONCURRENT = 8;
+const __fetchSlots = { active: 0, queue: [] };
+function __acquireFetchSlot() {
+  return new Promise(resolve => {
+    if (__fetchSlots.active < FETCH_MAX_CONCURRENT) { __fetchSlots.active++; resolve(); }
+    else __fetchSlots.queue.push(resolve);
+  });
+}
+function __releaseFetchSlot() {
+  const next = __fetchSlots.queue.shift();
+  if (next) next(); else __fetchSlots.active--;
+}
+async function fetchPageWithRetry(url, headers) {
+  let lastErr = null;
+  for (const wait of FETCH_RETRY_WAITS_MS) {
+    if (wait) await new Promise(r => setTimeout(r, wait));
+    await __acquireFetchSlot();
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+    try {
+      const res = await fetch(url, { headers, signal: ctrl.signal });
+      if (!res.ok) {
+        const err = new Error(`Supabase istek hatası: ${res.status}`);
+        // 4xx (429/408 hariç) kalıcıdır — tekrar denemek boşuna
+        err.retryable = res.status >= 500 || res.status === 429 || res.status === 408;
+        throw err;
+      }
+      const data = await res.json(); // gövde yarıda kesilirse burada hata verir -> tekrar denenir
+      return { data, contentRange: res.headers.get("content-range") || "" };
+    } catch (e) {
+      lastErr = e;
+      if (e && e.retryable === false) break;
+    } finally {
+      clearTimeout(timer);
+      __releaseFetchSlot();
+    }
+  }
+  throw lastErr;
+}
 async function fetchAllPagesParallel(url, headers) {
   const pageSize = 1000;
-  const firstRes = await fetch(url, {
-    headers: Object.assign({}, headers, { Range: `0-${pageSize - 1}`, Prefer: "count=exact" }),
-  });
-  if (!firstRes.ok) throw new Error(`Supabase istek hatası: ${firstRes.status}`);
-  const firstPage = await firstRes.json();
-  const contentRange = firstRes.headers.get("content-range") || "";
-  const total = parseInt(contentRange.split("/")[1], 10);
-  if (!Number.isFinite(total) || total <= firstPage.length) return firstPage;
-
-  const requests = [];
+  const first = await fetchPageWithRetry(url, Object.assign({}, headers, { Range: `0-${pageSize - 1}`, Prefer: "count=exact" }));
+  const total = parseInt(first.contentRange.split("/")[1], 10);
+  if (!Number.isFinite(total) || total <= first.data.length) return first.data;
+  const pages = [];
   for (let from = pageSize; from < total; from += pageSize) {
-    requests.push(
-      fetch(url, { headers: Object.assign({}, headers, { Range: `${from}-${from + pageSize - 1}` }) })
-        .then(res => {
-          if (!res.ok) throw new Error(`Supabase istek hatası: ${res.status}`);
-          return res.json();
-        })
-    );
+    pages.push(fetchPageWithRetry(url, Object.assign({}, headers, { Range: `${from}-${from + pageSize - 1}` })).then(p => p.data));
   }
-  const restPages = await Promise.all(requests);
-  return firstPage.concat(...restPages);
+  const restPages = await Promise.all(pages);
+  return first.data.concat(...restPages);
 }
 
 // ---------------------------------------------------------------------------
@@ -534,7 +577,7 @@ function updatePagerUI(prefix, info) {
       tableTotal: v => "Toplam: " + v,
       noMatchCountry: "Eşleşen ülke yok",
       flowAll: "Tümü",
-      dataError: "Veri çekilemedi — Supabase bağlantısını kontrol edin",
+      loading: "Yükleniyor…", dataError: "Veri çekilemedi — tekrar denemek için TÜİK sekmesine tıklayın",
     },
     en: {
       filterFlowLabel: "Direction", filterPeriodLabel: "Period", filterQuickSelectLabel: "Quick select",
@@ -563,7 +606,7 @@ function updatePagerUI(prefix, info) {
       tableTotal: v => "Total: " + v,
       noMatchCountry: "No matching country",
       flowAll: "All",
-      dataError: "Failed to fetch data — check the Supabase connection",
+      loading: "Loading…", dataError: "Failed to fetch data — click the TÜİK tab to retry",
     },
     ru: {
       filterFlowLabel: "Направление", filterPeriodLabel: "Период", filterQuickSelectLabel: "Быстрый выбор",
@@ -592,7 +635,7 @@ function updatePagerUI(prefix, info) {
       tableTotal: v => "Итого: " + v,
       noMatchCountry: "Совпадающих стран нет",
       flowAll: "Все",
-      dataError: "Не удалось загрузить данные — проверьте подключение к Supabase",
+      loading: "Загрузка…", dataError: "Не удалось загрузить данные — нажмите вкладку TÜİK, чтобы повторить",
     },
   };
   function tt(key) { return TUIK_STRINGS[lang][key]; }
@@ -1553,15 +1596,27 @@ function updatePagerUI(prefix, info) {
     applyLanguage(lang); // sabit metinleri doğru dilde yazar + çipleri/kırılımı kurar + ilk render'ı yapar
   }
 
-  fetchAllRows()
-    .then(({ rows }) => {
-      window.__updateStatusFromCache("trade");
-      init(rows);
-    })
-    .catch(err => {
-      console.error(err);
-      window.__setStatus(tt("dataError"), false);
-    });
+  // Yükleme başarısız olursa TÜİK sekmesine tekrar tıklamak yeniden dener
+  // (önce hata kalıcıydı; sayfa yenilenene kadar sekme boş kalıyordu).
+  let tuikLoading = false, tuikLoaded = false;
+  function loadTuik() {
+    if (tuikLoading || tuikLoaded) return;
+    tuikLoading = true;
+    window.__setStatus(tt("loading"), true);
+    fetchAllRows()
+      .then(({ rows }) => {
+        tuikLoaded = true;
+        window.__updateStatusFromCache("trade");
+        init(rows);
+      })
+      .catch(err => {
+        console.error(err);
+        window.__setStatus(tt("dataError"), false);
+      })
+      .finally(() => { tuikLoading = false; });
+  }
+  window.__tuikRetry = loadTuik;
+  loadTuik();
 })();
 
 // ---------------------------------------------------------------------------
@@ -1583,7 +1638,7 @@ window.__tabManager = (function () {
     tabs.push({ tabId, panelId, onActivate });
     document.getElementById(tabId).addEventListener("click", () => show(tabId));
   }
-  register("tab-tuik", "tuik-panel", () => window.__updateStatusFromCache("trade"));
+  register("tab-tuik", "tuik-panel", () => { window.__updateStatusFromCache("trade"); if (window.__tuikRetry) window.__tuikRetry(); });
   return { register };
 })();
 
@@ -2018,6 +2073,7 @@ window.__tabManager = (function () {
       .then(rows => { window.__updateStatusFromCache("wasde"); lang = window.__appLang || "tr"; init(rows); })
       .catch(err => {
         console.error(err);
+        loaded = false; // sekmeye tekrar gelinince yeniden denensin
         document.getElementById("wasde-release-badge").textContent = tt("fetchError");
         document.getElementById("wasde-table-title").textContent = tt("tableFetchError");
       });
@@ -2700,6 +2756,7 @@ window.__tabManager = (function () {
       })
       .catch(err => {
         console.error(err);
+        loaded = false; // sekmeye tekrar gelinince yeniden denensin
         document.getElementById("exchange-summary-asof-badge").textContent = tt("asofError");
       });
   });
@@ -3322,6 +3379,7 @@ window.__tabManager = (function () {
         })
         .catch(err => {
           console.error(err);
+          loaded = false; // sekmeye tekrar gelinince yeniden denensin
           document.getElementById("exchange-summary-aycicek-asof-badge").textContent = tt("asofError");
         });
     },
@@ -4322,6 +4380,7 @@ window.__tabManager = (function () {
         })
         .catch(err => {
           console.error(err);
+          loaded = false; // sekmeye tekrar gelinince yeniden denensin
           document.getElementById("turib-asof-badge").textContent = tt("asofError");
         });
     },
@@ -5253,6 +5312,7 @@ function initDailySummaryBorsaPanel(cfg) {
         })
         .catch(err => {
           console.error(err);
+          loaded = false; // sekmeye tekrar gelinince yeniden denensin
           document.getElementById(`${id}-asof-badge`).textContent = tt("asofError");
         });
     },
@@ -6149,6 +6209,7 @@ initDailySummaryBorsaPanel({
         })
         .catch(err => {
           console.error(err);
+          loaded = false; // sekmeye tekrar gelinince yeniden denensin
           document.getElementById("ktb-asof-badge").textContent = tt("asofError");
         });
     },
@@ -6618,6 +6679,7 @@ initDailySummaryBorsaPanel({
       .then(rows => { window.__updateStatusFromCache("esr"); init(rows); })
       .catch(err => {
         console.error(err);
+        loaded = false; // sekmeye tekrar gelinince yeniden denensin
         document.getElementById("esr-release-badge").textContent = "Veri çekilemedi";
         document.getElementById("esr-table-title").textContent = "Haftalık detay yüklenemedi — Supabase bağlantısını kontrol edin";
       });
