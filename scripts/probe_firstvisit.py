@@ -59,10 +59,10 @@ async def run(browser, name, slow=False, impatient=False, drop=0.0, seed=1):
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
-        await run(b, "A) yavaş ağ (250 ms gecikme, ~4.8 Mbit/s)", slow=True)
+        pass
         await run(b, "B) yavaş ağ + yüklenirken hızlı tıklayan kullanıcı", slow=True, impatient=True)
         await run(b, "C) hızlı ağ + yüklenirken hızlı tıklayan kullanıcı", impatient=True)
-        for i in range(3):
+        for i in range(4):
             await run(b, f"D{i+1}) isteklerin %2'si düşen ağ", drop=0.02, seed=10 + i)
         await b.close()
 
